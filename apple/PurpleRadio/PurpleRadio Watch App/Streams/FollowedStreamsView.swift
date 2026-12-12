@@ -61,15 +61,17 @@ struct FollowedStreamsView: View {
             }
         }
         .task(id: refreshID) { await model.refresh() }
+        .onChange(of: playback.stream) {
+            if playback.stream == nil { showingPlayer = false }
+        }
     }
 }
 
 private struct PlayerView: View {
     let model: PlaybackModel
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Group {
+        VStack {
             switch model.state {
             case .idle:
                 EmptyView()
@@ -82,18 +84,12 @@ private struct PlayerView: View {
             case .failed(let message):
                 retry(message)
             }
+            Button("Stop", systemImage: "stop.fill") {
+                model.stop()
+            }
+            .controlSize(.small)
         }
         .navigationTitle(model.stream?.channelName ?? "Player")
-        .onChange(of: model.state) {
-            if model.state == .idle { dismiss() }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Stop", systemImage: "stop.fill") {
-                    model.stop()
-                }
-            }
-        }
     }
 
     private func retry(_ message: String) -> some View {

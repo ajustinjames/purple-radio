@@ -13,7 +13,7 @@ The Apple Watch app's sources live in `apple/PurpleRadio/PurpleRadio Watch App/`
 | `Streams/` | Followed live streams view, the `LiveStream` model, and the `FollowedStreamsProvider` protocol with its Helix implementation ([#20](https://github.com/ajustinjames/purple-radio/issues/20)). |
 | `Twitch/` | Client for Twitch's documented APIs: the OAuth device code flow and Helix. #19 adds it; #20's Helix implementation builds on it. |
 | `Playback/` | `AudioSession`, the `AudioSourceResolver` protocol, the player, and Now Playing ([#21](https://github.com/ajustinjames/purple-radio/issues/21), [#23](https://github.com/ajustinjames/purple-radio/issues/23)). |
-| `Playback/Source/` | The **only** code that calls undocumented Twitch endpoints (`gql.twitch.tv`, usher). Add it with #21. |
+| `Playback/Source/` | `TwitchAudioSource` is the **only** code that calls undocumented Twitch endpoints (`gql.twitch.tv`, Usher). |
 | `Support/` | Logging and `AppConfiguration`. |
 
 The asset catalog stays at the top of the folder.
@@ -25,7 +25,15 @@ Keep the undocumented playback flow inside `Playback/Source/`, behind `AudioSour
 - `AppModel` (`@MainActor`, `@Observable`) owns app-wide state: whether the listener is signed in. `RootView` shows sign-in when signed out and followed streams when signed in.
 - Each feature owns its own state in a `@MainActor @Observable` model: sign-in progress, the followed streams list, and playback status. Views read models; they don't call services directly.
 - Signed in: followed live streams → choose a stream → now playing. Playback state outlives the view that started it, so listening continues after navigating away or leaving the app. `AppModel` owns the playback model (#21) for that reason; views get it from `AppModel` rather than creating it.
-- `AppModel` starts signed out. When #19 stores credentials, it adds a launch phase that loads them before choosing a view, so a signed-in listener doesn't see sign-in flash on launch.
+- `AppModel` restores credentials during launch, creates a fresh list on sign-in and stops playback and clears the list when the session ends.
+
+## Listening loop
+
+`HelixFollowedStreams` looks up the viewer and pages through [Get Followed Streams](https://dev.twitch.tv/docs/api/reference/streams#get-followed-streams) on list launch and manual refresh. A 401 triggers one retry through the shared session. A failed request has its own error state. Only a successful empty result shows “No live channels”.
+
+Selecting a channel starts an anonymous playback request using the configured client ID. The resolver never receives viewer credentials. It selects an explicit HTTPS AAC audio variant, leaves stitched ads intact and fails if only video is offered. The [distribution note](app-store-mvp.md) records the limits of this approach.
+
+`PlaybackModel` cancels pending work on Stop or channel change and ignores callbacks from earlier attempts. `WatchAudioPlayer` owns the audio session, AVPlayer, Now Playing metadata and remote controls. Going back to the list keeps the current stream available. AVPlayer handles transient buffering. A terminal failure or end offers manual retry with a new playlist. This is initial behavior pending device checks for [#24](https://github.com/ajustinjames/purple-radio/issues/24).
 
 ## Views
 
@@ -68,4 +76,4 @@ No Twitch client ID is committed ([#31](https://github.com/ajustinjames/purple-r
 
 Unit tests in `apple/PurpleRadio/PurpleRadio Watch AppTests/` use Swift Testing and run in CI on the watch simulator. They cover logic that doesn't need a device: playlist parsing and variant selection, Helix response decoding, and token expiry handling. Feature models are tested with fake services. The test target isn't main-actor by default, so mark tests of main-actor types, such as feature models, `@MainActor`. The Keychain store's test needs a signed build: unsigned builds, including CI's, lack the Keychain entitlement, so it's skipped there and runs when you test from Xcode with signing. Playback, audio routes, and background behavior, including `AudioSession`, are checked on the physical watch.
 
-`apple/PurpleRadio/PurpleRadio Watch AppUITests/` holds a launch smoke test. CI skips it because it takes a few minutes; run the full scheme locally before merging app changes. Code that does something needs a test in the same change. Declarations such as protocols and plain data types don't.
+`apple/PurpleRadio/PurpleRadio Watch AppUITests/` checks signed-out launch and the path from a live channel through an offline error, retry and Stop. The latter uses a simulated source in Debug simulator builds so it can run without an account or audio route. CI skips UI tests because they take a few minutes. Run the full scheme locally before merging app changes. Code that does something needs a test in the same change. Declarations such as protocols and plain data types don't.
