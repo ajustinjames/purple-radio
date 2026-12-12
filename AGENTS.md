@@ -12,6 +12,7 @@ Purple Radio is a standalone Apple Watch app for listening to live Twitch stream
 ## Working conventions
 
 - Keep each app self-contained in its own top-level platform directory (currently `apple/`), with its own build, README and `.gitignore`. Product and design docs live in `docs/`.
+- Prefer specs over code comments. Document expected behavior, edge cases, and design decisions in the relevant spec in `docs/`. Keep code comments brief and use them for local constraints or reasoning that the code alone cannot explain.
 - Keep product requirements, feasibility findings, and implementation decisions distinct. Mark unverified platform or Twitch behavior as a question or hypothesis, and cite primary sources when recording researched facts.
 - Preserve the watch-driven experience. A browser on another device may approve QR-based sign-in; the app should not require an iPhone companion for setup or playback.
 - The MVP is the app's real codebase, not a proof of concept. The mini POC was a separate experiment; its code isn't in this repository. Its findings are in [the mini POC feasibility doc](docs/mini-poc-audio-feasibility.md).

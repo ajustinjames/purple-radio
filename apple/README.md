@@ -48,6 +48,12 @@ The unit tests don't call Twitch, so neither they nor CI need a client ID. If a 
 
 CI runs the build and the unit tests on pull requests that change `apple/` ([workflow](../.github/workflows/apple.yml)). It uses GitHub's `xcode-27` runner image and pins Xcode 27.1 through `DEVELOPER_DIR`, so a change to the image's default Xcode doesn't move the SDK or simulator runtime. Bump the pin deliberately. On that image, a fresh runner is sometimes still installing its watchOS simulator runtime when the job starts. GitHub doesn't document this, and it still happened after the image went GA. So the workflow waits for the runtime to settle, lets Xcode pick a watch simulator, and boots it first. This is the workaround from [EnO33/foulee#462](https://github.com/EnO33/foulee/issues/462), which hit the same problem. Keep it until runs pass reliably without it. Output goes through `xcbeautify`, and the test result bundle is uploaded when the tests fail.
 
+## Listening on the watch
+
+After QR sign-in the watch loads live followed channels. Use Refresh to check again. Tap a channel to start audio and use the system controls to pause or resume. Going back keeps playback alive. The waveform row reopens the player. Stop or sign-out ends the session. Try Again obtains a fresh playlist.
+
+The experimental resolver uses the app’s configured client ID without a viewer token. Its acceptance by Twitch is unverified. See the [distribution note](../docs/app-store-mvp.md) before live access or submission. Unit tests substitute local responses. They do not establish live playback, ad behavior, audio routes or background reliability.
+
 ## Lessons carried over from the mini POC
 
 - Background audio is declared under `UIBackgroundModes` → `audio` in `Config/Info.plist`. `WKBackgroundModes` doesn't enable it: with that key, playback paused when the app left the screen.

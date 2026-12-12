@@ -50,7 +50,7 @@ The MVP is tracked in the [MVP milestone](https://github.com/ajustinjames/purple
 
 ## Separate distribution decision
 
-The App Store path needs its own review of Twitch's rules, the chosen media-access method, and Apple's requirements. An experimental playback method may be used in the mini POC and the MVP, but a public release requires a documented, supportable conclusion about that method. Keep this decision separate from whether the app works technically.
+The MVP keeps native Twitch listening. The [distribution note](app-store-mvp.md) records the playback approach, Twitch’s response and the unresolved access and submission questions. A public release requires a documented, supportable conclusion about that method. Keep this decision separate from whether the app works technically.
 
 ## Open decisions and feasibility risks
 
