@@ -71,6 +71,21 @@ struct TwitchSessionTests {
         #expect(try await session.accessToken() == "access-2")
     }
 
+    @Test func signOutDuringRefreshCannotRestoreCredentials() async throws {
+        let store = InMemoryTokenStore(.sample(expiresIn: 0))
+        auth.set(refreshResult: .success(.sample("2")), delay: .seconds(1))
+        let session = TwitchSession(auth: auth, store: store)
+        _ = await session.restore()
+        let request = Task { try await session.accessToken() }
+        while auth.refreshCount == 0 { await Task.yield() }
+        await session.signOut()
+        _ = await request.result
+        #expect(await store.stored == nil)
+        await #expect(throws: TwitchSession.SessionError.signedOut) {
+            try await session.accessToken()
+        }
+    }
+
     @Test func signOutClearsAndRevokes() async throws {
         let store = InMemoryTokenStore(.sample())
         let session = TwitchSession(auth: auth, store: store)

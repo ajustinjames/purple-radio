@@ -82,6 +82,13 @@ actor TwitchSession {
     /// Signs out: forgets the credentials and asks Twitch to revoke the access token.
     func signOut() async {
         let token = credentials?.accessToken
+        credentials = nil
+        // A list refresh may already be writing renewed credentials. Finish that
+        // write before clearing the Keychain so it cannot undo sign-out.
+        if let refreshTask {
+            refreshTask.cancel()
+            _ = await refreshTask.result
+        }
         await clear()
         guard let token else { return }
         do {
@@ -96,7 +103,9 @@ actor TwitchSession {
     private func refreshed() async throws -> TwitchCredentials {
         if let refreshTask {
             do {
-                return try await refreshTask.value
+                let renewed = try await refreshTask.value
+                guard credentials != nil else { throw SessionError.signedOut }
+                return renewed
             } catch TwitchAuthError.invalidRefreshToken {
                 throw SessionError.signedOut  // The caller that started it ends the session.
             }
@@ -105,6 +114,7 @@ actor TwitchSession {
 
         let task = Task { [auth, store] in
             let renewed = try await auth.refresh(current)
+            try Task.checkCancellation()
             // Each refresh returns a new refresh token; the old one is spent.
             try await store.save(renewed)
             return renewed
@@ -113,9 +123,11 @@ actor TwitchSession {
         defer { refreshTask = nil }
         do {
             let renewed = try await task.value
+            guard credentials != nil else { throw SessionError.signedOut }
             credentials = renewed
             return renewed
         } catch TwitchAuthError.invalidRefreshToken {
+            guard credentials != nil else { throw SessionError.signedOut }
             Log.signIn.notice("Refresh token rejected; signing out")
             await clear()
             endedContinuation.yield()

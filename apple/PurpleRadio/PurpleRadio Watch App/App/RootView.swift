@@ -11,8 +11,10 @@ struct RootView: View {
             case .signedOut:
                 SignInView(model: model.signIn)
             case .signedIn:
-                FollowedStreamsView(onSignOut: { await model.signOut() })
-                    .task { await model.validatePeriodically() }
+                if let streams = model.streams {
+                    FollowedStreamsView(model: streams, playback: model.playback, onSignOut: model.signOut)
+                        .task { await model.validatePeriodically() }
+                }
             }
         }
         .task { await model.start() }
