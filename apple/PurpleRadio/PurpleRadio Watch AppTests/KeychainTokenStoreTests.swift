@@ -3,8 +3,6 @@ import Security
 import Testing
 @testable import PurpleRadio_Watch_App
 
-/// Unsigned builds, such as CI's, have no Keychain entitlement, so these run only in
-/// signed builds (`errSecMissingEntitlement` otherwise).
 struct KeychainTokenStoreTests {
     static var keychainAvailable: Bool {
         let query: [String: Any] = [

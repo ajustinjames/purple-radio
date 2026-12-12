@@ -1,12 +1,7 @@
-/// A QR code symbol for a short piece of text, such as the sign-in verification URL.
-///
-/// Core Image isn't in the watchOS SDK, so the app encodes QR codes itself. This encoder
-/// covers only what sign-in needs: byte mode, error correction level M, and versions 1–10
-/// (up to 213 bytes). It follows ISO/IEC 18004, including penalty-based mask selection.
 nonisolated struct QRCode: Sendable, Equatable {
-    /// Modules per side, without the quiet zone.
+    // The view adds the quiet zone.
     let size: Int
-    /// Row-major; `true` is a dark module.
+    // Row-major, with true for dark modules.
     let modules: [Bool]
 
     subscript(row: Int, column: Int) -> Bool {
@@ -17,7 +12,6 @@ nonisolated struct QRCode: Sendable, Equatable {
         case tooLong
     }
 
-    /// Encodes `text` as UTF-8 bytes in the smallest version that fits.
     init(text: String) throws {
         let bytes = Array(text.utf8)
         guard let version = Spec.versions.first(where: { $0.byteCapacity >= bytes.count }) else {
@@ -45,7 +39,6 @@ nonisolated struct QRCode: Sendable, Equatable {
 
     // MARK: - Codewords
 
-    /// Data codewords followed by error correction codewords, interleaved across blocks.
     private static func codewords(for bytes: [UInt8], version: Spec.Version) -> [UInt8] {
         var bits = BitBuffer()
         bits.append(0b0100, count: 4)  // Byte mode.
@@ -80,7 +73,6 @@ nonisolated struct QRCode: Sendable, Equatable {
         return result
     }
 
-    /// The 15-bit format information for level M and `mask`, before placement.
     static func formatBits(mask: Int) -> Int {
         let data = (0b00 << 3) | mask  // Level M is 00.
         var remainder = data
@@ -88,7 +80,6 @@ nonisolated struct QRCode: Sendable, Equatable {
         return ((data << 10) | remainder) ^ 0x5412
     }
 
-    /// The 18-bit version information, used from version 7.
     static func versionBits(_ version: Int) -> Int {
         var remainder = version
         for _ in 0..<12 { remainder = (remainder << 1) ^ ((remainder >> 11) * 0x1F25) }
@@ -102,17 +93,17 @@ nonisolated private enum Spec {
     struct Version {
         let number: Int
         let eccPerBlock: Int
-        /// Data codewords in each block, shorter blocks first.
+        // Shorter blocks come first when interleaving.
         let blockLengths: [Int]
         let alignmentCenters: [Int]
 
         var dataCodewords: Int { blockLengths.reduce(0, +) }
         var size: Int { number * 4 + 17 }
-        /// Mode indicator and character count take 12 bits below version 10, 20 from it.
+        // Version 10 expands the byte count from 8 to 16 bits.
         var byteCapacity: Int { (dataCodewords * 8 - (number < 10 ? 12 : 20)) / 8 }
     }
 
-    /// Error correction level M, versions 1–10.
+    // Level M block sizes and alignment centers.
     static let versions: [Version] = [
         Version(number: 1, eccPerBlock: 10, blockLengths: [16], alignmentCenters: []),
         Version(number: 2, eccPerBlock: 16, blockLengths: [28], alignmentCenters: [6, 18]),
@@ -147,7 +138,7 @@ nonisolated private struct BitBuffer {
 }
 
 nonisolated enum ReedSolomon {
-    /// Multiplies in GF(2^8) with the QR code polynomial x^8 + x^4 + x^3 + x^2 + 1.
+    // 0x11D is the reduction polynomial for QR arithmetic in GF(2⁸).
     static func multiply(_ a: UInt8, _ b: UInt8) -> UInt8 {
         var result = 0
         var a = Int(a)
@@ -161,8 +152,7 @@ nonisolated enum ReedSolomon {
         return UInt8(result)
     }
 
-    /// Coefficients of the generator polynomial of `degree`, highest power first,
-    /// without the leading 1.
+    // Coefficients run highest power first, with the leading 1 implicit.
     static func generator(degree: Int) -> [UInt8] {
         var coefficients = [UInt8](repeating: 0, count: degree)
         coefficients[degree - 1] = 1
@@ -177,7 +167,6 @@ nonisolated enum ReedSolomon {
         return coefficients
     }
 
-    /// The error correction codewords for `data`.
     static func remainder(of data: [UInt8], degree: Int) -> [UInt8] {
         let generator = generator(degree: degree)
         var result = [UInt8](repeating: 0, count: degree)
@@ -196,7 +185,6 @@ nonisolated private struct Grid {
     let size: Int
     private let version: Spec.Version
     var dark: [Bool]
-    /// Finder, timing, alignment, format and version modules, which data and masks skip.
     private var reserved: [Bool]
 
     init(version: Spec.Version) {
@@ -231,7 +219,7 @@ nonisolated private struct Grid {
             }
         }
 
-        drawFormatBits(mask: 0)  // Reserves the area; overwritten after masking.
+        drawFormatBits(mask: 0)  // Reserve these cells before placing data.
         if version.number >= 7 {
             let bits = QRCode.versionBits(version.number)
             for index in 0..<18 {
@@ -279,14 +267,12 @@ nonisolated private struct Grid {
         set(size - 8, 8, true)  // Always-dark module.
     }
 
-    /// Places codewords in the two-column zigzag from the bottom right, skipping the
-    /// vertical timing pattern.
     mutating func placeData(_ codewords: [UInt8]) {
         let totalBits = codewords.count * 8
         var bitIndex = 0
         var right = size - 1
         while right >= 1 {
-            if right == 6 { right = 5 }
+            if right == 6 { right = 5 }  // Skip the vertical timing pattern.
             let upward = (right + 1) & 2 == 0
             for step in 0..<size {
                 let row = upward ? size - 1 - step : step
@@ -321,7 +307,6 @@ nonisolated private struct Grid {
         }
     }
 
-    /// The specification's four penalty rules; the mask with the lowest score is used.
     func penalty() -> Int {
         func module(_ row: Int, _ column: Int) -> Bool { dark[row * size + column] }
         var score = 0

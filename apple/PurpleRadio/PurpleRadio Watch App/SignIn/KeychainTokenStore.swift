@@ -1,10 +1,6 @@
 import Foundation
 import Security
 
-/// Stores credentials as one generic password item in the watch's Keychain.
-///
-/// The item stays on this device (`ThisDeviceOnly`, no iCloud sync) and is readable after
-/// the first unlock, so a token refresh can run during background playback.
 nonisolated struct KeychainTokenStore: TokenStore {
     struct KeychainError: Error, Equatable {
         let status: OSStatus

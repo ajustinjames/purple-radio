@@ -2,8 +2,7 @@ import Testing
 @testable import PurpleRadio_Watch_App
 
 struct QRCodeTests {
-    /// The 1-M example message and its error correction codewords from the QR
-    /// specification's worked example.
+    // Test vector from the ISO/IEC 18004 version 1-M worked example.
     @Test func reedSolomonMatchesReferenceExample() {
         let data: [UInt8] = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17]
         #expect(ReedSolomon.remainder(of: data, degree: 10) == [196, 35, 39, 119, 235, 215, 231, 226, 93, 23])

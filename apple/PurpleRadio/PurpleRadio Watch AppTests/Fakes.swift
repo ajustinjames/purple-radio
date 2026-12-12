@@ -2,7 +2,6 @@ import Foundation
 import Synchronization
 @testable import PurpleRadio_Watch_App
 
-/// Records requests and answers each with the next queued response for its path.
 actor FakeTransport: HTTPTransport {
     private var responses: [String: [(Int, String)]] = [:]
     private(set) var requests: [URLRequest] = []
@@ -21,7 +20,6 @@ actor FakeTransport: HTTPTransport {
         return (Data(body.utf8), response)
     }
 
-    /// The form fields of the most recent request to `path`.
     func lastForm(_ path: String) -> [String: String] {
         guard let request = requests.last(where: { $0.url!.path() == path }),
               let body = request.httpBody.flatMap({ String(data: $0, encoding: .utf8) }) else { return [:] }
@@ -48,7 +46,6 @@ actor InMemoryTokenStore: TokenStore {
     func clear() async throws { stored = nil }
 }
 
-/// Scripted `TwitchAuthAPI`.
 final class FakeAuth: TwitchAuthAPI {
     private struct State {
         var authorizations: [DeviceAuthorization] = []

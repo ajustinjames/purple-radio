@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// QR sign-in (#19). `model` is `nil` when no Twitch client ID is configured.
 struct SignInView: View {
     let model: SignInModel?
 
@@ -54,8 +53,6 @@ struct SignInView: View {
         }
     }
 
-    /// The activation page without the scheme, `www.` or query, which holds the device
-    /// code: "twitch.tv/activate".
     static func displayAddress(_ url: URL) -> String {
         var host = url.host() ?? ""
         if host.hasPrefix("www.") { host.removeFirst(4) }

@@ -1,6 +1,5 @@
 import Foundation
 
-/// https://dev.twitch.tv/docs/api/reference/streams#get-followed-streams
 nonisolated struct HelixFollowedStreams: FollowedStreamsProvider {
     let clientID: String
     let session: TwitchSession

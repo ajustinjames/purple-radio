@@ -1,15 +1,11 @@
 import Foundation
 
-/// A pending device code sign-in: what the watch shows while the listener approves.
 nonisolated struct DeviceAuthorization: Equatable, Sendable {
-    /// Identifies this sign-in when polling. Secret: never log it.
     let deviceCode: String
-    /// The short code the listener can type at the verification URL.
     let userCode: String
-    /// Twitch's activation page. It includes the device code, so it's secret too.
+    // The query contains the device code. Never log the full URL.
     let verificationURL: URL
     let expiresAt: Date
-    /// How long to wait between polls.
     let pollInterval: Duration
 }
 
@@ -18,42 +14,29 @@ nonisolated extension DeviceAuthorization: CustomStringConvertible, CustomDebugS
     var debugDescription: String { description }
 }
 
-/// The outcome of one poll of a device code sign-in.
 nonisolated enum DeviceTokenPoll: Equatable, Sendable {
     case pending
-    /// Twitch asked the app to poll less often.
     case slowDown
-    /// The code expired before the listener approved it.
     case expired
     case authorized(TwitchCredentials)
 }
 
 nonisolated enum TwitchAuthError: Error, Equatable {
-    /// Twitch rejected the refresh token: it was used already, expired, or revoked.
     case invalidRefreshToken
-    /// Twitch rejected the device code for a reason other than expiry, such as the
-    /// listener declining access.
     case deviceAuthorizationFailed
     case unexpectedStatus(Int)
     case malformedResponse
 }
 
-/// Twitch's documented OAuth endpoints for a public client.
 nonisolated protocol TwitchAuthAPI: Sendable {
     func startDeviceAuthorization() async throws -> DeviceAuthorization
     func pollDeviceToken(_ authorization: DeviceAuthorization) async throws -> DeviceTokenPoll
     func refresh(_ credentials: TwitchCredentials) async throws -> TwitchCredentials
-    /// `false` when Twitch reports the access token is no longer valid.
     func validate(accessToken: String) async throws -> Bool
     func revoke(accessToken: String) async throws
 }
 
-/// Implements `TwitchAuthAPI` with the device code grant flow:
-/// https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow
-///
-/// The app is a public client, so no request carries a client secret.
 nonisolated struct TwitchAuthClient: TwitchAuthAPI {
-    /// The scopes sign-in requests. `user:read:follows` is needed for followed streams.
     static let scopes = ["user:read:follows"]
 
     let clientID: String
@@ -92,9 +75,7 @@ nonisolated struct TwitchAuthClient: TwitchAuthAPI {
             return .authorized(try credentials(from: data))
         }
         guard status == 400 else { throw TwitchAuthError.unexpectedStatus(status) }
-        // Twitch documents "authorization_pending" and, for a used code, "invalid device
-        // code". Its response to an expired code isn't documented, so any other error
-        // after the code's expiry time counts as expiry.
+        // Use the local deadline for unrecognized 400 responses.
         switch errorMessage(in: data) {
         case "authorization_pending": return .pending
         case "slow_down": return .slowDown
@@ -145,8 +126,6 @@ nonisolated struct TwitchAuthClient: TwitchAuthAPI {
         return (data, response.statusCode)
     }
 
-    /// Form-encodes fields, percent-encoding everything outside RFC 3986's unreserved
-    /// set so values such as space-separated scopes survive.
     static func formEncode(_ form: [String: String]) -> Data {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
@@ -179,7 +158,6 @@ nonisolated struct TwitchAuthClient: TwitchAuthAPI {
         }
     }
 
-    // Twitch's field names, decoded as-is.
     private struct DeviceResponse: Decodable {
         let device_code: String
         let user_code: String

@@ -2,9 +2,6 @@ import Foundation
 import OSLog
 import Observation
 
-/// Runs QR sign-in: requests a device code, shows it, and polls Twitch until the listener
-/// approves it in a browser on another device. An expired code is replaced on the same
-/// screen.
 @Observable
 final class SignInModel {
     enum State: Equatable {
@@ -14,7 +11,7 @@ final class SignInModel {
     }
 
     private(set) var state: State = .requestingCode
-    /// Changes on retry, so the view restarts `run()`.
+    // SwiftUI restarts the sign-in task when this changes.
     private(set) var attempt = 0
 
     private let auth: any TwitchAuthAPI
@@ -37,8 +34,6 @@ final class SignInModel {
         self.now = now
     }
 
-    /// Signs in, returning when the listener is signed in, sign-in fails, or the task is
-    /// cancelled.
     func run() async {
         do {
             while true {
@@ -66,8 +61,6 @@ final class SignInModel {
         attempt += 1
     }
 
-    /// Polls until approval (returning credentials) or expiry (returning `nil`). A
-    /// network error during a poll is retried at the next interval while the code lasts.
     private func poll(_ authorization: DeviceAuthorization) async throws -> TwitchCredentials? {
         var interval = authorization.pollInterval
         while now() < authorization.expiresAt {

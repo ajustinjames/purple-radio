@@ -1,7 +1,6 @@
 import AVFoundation
 import MediaPlayer
 
-/// Owns one player and its observers for the lifetime of a listening session.
 final class WatchAudioPlayer: LiveAudioPlayer {
     private var player: AVPlayer?
     private var observations: [NSKeyValueObservation] = []
@@ -14,8 +13,7 @@ final class WatchAudioPlayer: LiveAudioPlayer {
         url: URL, stream: LiveStream,
         onChange: @escaping @MainActor (PlaybackModel.State) -> Void
     ) async throws {
-        // An uncancellable route activation can outlive Stop. Share it if another
-        // selection arrives while the route picker is still open.
+        // Stop cannot cancel the route picker. Only the latest selection may use its result.
         let route = activation ?? Task { try await AudioSession.activateForPlayback() }
         activation = route
         let owner = UUID()

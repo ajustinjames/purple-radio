@@ -1,7 +1,6 @@
 #if DEBUG && targetEnvironment(simulator)
 import SwiftUI
 
-/// Exercise the real list and player UI without Twitch, Keychain or an audio route.
 struct ListeningTestView: View {
     @State private var streams = FollowedStreamsModel(provider: Channels())
     @State private var playback = PlaybackModel(resolver: Source())

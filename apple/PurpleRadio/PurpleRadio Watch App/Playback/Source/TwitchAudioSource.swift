@@ -4,8 +4,6 @@ nonisolated enum SourceError: Error {
     case offline, unavailable, noAudio
 }
 
-/// Experimental public playback. Never attach OAuth credentials or browser cookies.
-/// See docs/app-store-mvp.md for distribution limitations.
 nonisolated struct TwitchAudioSource: AudioSourceResolver {
     let clientID: String
     var transport: any HTTPTransport = URLSession(configuration: .ephemeral)
@@ -54,6 +52,7 @@ nonisolated struct TwitchAudioSource: AudioSourceResolver {
             URLQueryItem(name: "player_backend", value: "mediaplayer"),
             URLQueryItem(name: "platform", value: "web"),
         ]
+        // Preserve literal plus signs in the signed token.
         url.percentEncodedQuery = url.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let playlist = url.url else { throw SourceError.unavailable }
         var master = URLRequest(url: playlist, cachePolicy: .reloadIgnoringLocalCacheData)
@@ -66,8 +65,6 @@ nonisolated struct TwitchAudioSource: AudioSourceResolver {
         return try Self.audioVariant(in: text, relativeTo: result.url ?? playlist)
     }
 
-    /// Twitch labels the audio variant with VIDEO="audio_only". Require the
-    /// AAC codec alone too. This says nothing about tracks inside stitched ads.
     static func audioVariant(in playlist: String, relativeTo base: URL) throws -> URL {
         var expectingAudioURL = false
         for line in playlist.split(whereSeparator: \.isNewline) {

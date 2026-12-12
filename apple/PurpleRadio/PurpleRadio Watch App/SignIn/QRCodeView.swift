@@ -1,10 +1,7 @@
 import SwiftUI
 
-/// Draws a `QRCode` as black modules on white, with the quiet zone scanners need.
 struct QRCodeView: View {
     let code: QRCode
-    /// The standard quiet zone is four modules; two scans reliably from a phone held
-    /// close to the watch and leaves more room for the code.
     var quietZone = 2
 
     var body: some View {

@@ -1,7 +1,5 @@
 import Foundation
 
-/// The signed-in listener's Twitch OAuth tokens. Its descriptions are redacted so the
-/// tokens can't reach a log through string interpolation.
 nonisolated struct TwitchCredentials: Codable, Equatable, Sendable {
     var accessToken: String
     var refreshToken: String
